@@ -1,0 +1,133 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  PATIENT
+  PHYSICIAN
+  ADMIN
+}
+
+enum RiskLevel {
+  GREEN
+  YELLOW
+  ORANGE
+  RED
+  CRITICAL
+}
+
+enum SessionStatus {
+  ACTIVE
+  EMERGENCY_TAKEOVER
+  COMPLETED
+}
+
+model User {
+  id           String          @id @default(uuid())
+  email        String          @unique
+  name         String
+  passwordHash String
+  role         Role            @default(PATIENT)
+  avatarUrl    String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  profile      PatientProfile?
+  sessions     AssessmentSession[]
+  auditLogs    AuditLog[]
+}
+
+model PatientProfile {
+  id                   String   @id @default(uuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  age                  Int
+  gender               String
+  heightCm             Float?
+  weightKg             Float?
+  bloodType            String?
+  chronicConditions    String[]
+  currentMedications   String[]
+  allergies            String[]
+  smokingStatus        String   @default("never")
+  alcoholUsage         String   @default("none")
+  exerciseFrequency    String   @default("moderate")
+  emergencyContactName String?
+  emergencyContactPhone String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model AssessmentSession {
+  id             String          @id @default(uuid())
+  userId         String?
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status         SessionStatus   @default(ACTIVE)
+  primarySymptom String?
+  startedAt      DateTime        @default(now())
+  completedAt    DateTime?
+
+  answers        SymptomAnswer[]
+  report         AssessmentReport?
+}
+
+model SymptomAnswer {
+  id           String            @id @default(uuid())
+  sessionId    String
+  session      AssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  questionId   String
+  questionText String
+  answerValue  String
+  createdAt    DateTime          @default(now())
+}
+
+model AssessmentReport {
+  id                 String            @id @default(uuid())
+  sessionId          String            @unique
+  session            AssessmentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  patientName        String
+  patientAge         Int
+  patientGender      String
+  primarySymptom     String
+  intakeSummary      String
+  symptomsTimeline   String
+  overallRiskLevel   RiskLevel
+  emergencyLevel     String
+  confidenceScore    Float
+  matchedRedFlags    String[]
+  recommendations    String[]
+  nextSteps          String[]
+  emergencyActions   String[]
+  doctorQuestions    String[]
+  disclaimer         String
+  createdAt          DateTime          @default(now())
+}
+
+model MedicalRule {
+  id          String   @id @default(uuid())
+  name        String
+  authority   String   // AHA, ESC, NICE, NIH
+  category    String
+  redFlagId   String?
+  ruleJson    String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  resource  String
+  ipAddress String?
+  userAgent String?
+  details   String?
+  timestamp DateTime @default(now())
+}
